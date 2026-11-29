@@ -13,7 +13,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@1,96,500;1,96,600&family=Inter:wght@400;500;600&display=swap">
+<!-- Polices : chargées sans bloquer l'affichage (la page s'ouvre tout de suite, même sur une télé ou un Wi-Fi lent). -->
+<link id="gf" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@1,96,500;1,96,600&family=Inter:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@1,96,500;1,96,600&family=Inter:wght@400;500;600&display=swap"></noscript>
 <style>
 /* Plein écran WebGL : fond sombre et chaud avec un grand « cheff » en italique,
    une barre de verre en bas qui contient les apps sous forme de gouttes de verre liquide.
@@ -123,6 +125,9 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 (() => {
 'use strict';
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Télé ou appareil peu puissant : pas d'animation d'entrée, image calculée en plus petit, moins d'images au repos.
+const LITE = /SmartTV|SMART-TV|Tizen|Web0S|WebOS|NetCast|HbbTV|BRAVIA|VIDAA|PhilipsTV|Viera|AFT[A-Z]|CrKey|GoogleTV|Android TV|AndroidTV|Roku|; TV\b/i.test(navigator.userAgent)
+  || (navigator.hardwareConcurrency || 8) <= 2;
 const ICONS = {
   ambiance: '<rect x="3.5" y="7" width="11" height="11" rx="2.5" transform="rotate(-12 9 12.5)"/><circle cx="7.6" cy="11.3" r=".9"/><circle cx="10.6" cy="14.2" r=".9"/><path d="M15.5 4.5l.7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7z"/><path d="M19.5 10.5l.4 1 1 .4-1 .4-.4 1-.4-1-1-.4 1-.4z"/>',
   factures: '<path d="M6 2.8h8.5L19 7.3v13.9H6z"/><path d="M14.5 2.8v4.5H19"/><rect x="8.6" y="12.6" width="4.6" height="4.6" rx=".6"/><path d="M10.9 14.9h.01M15.4 12.8h1.2M15.4 15h1.2M8.8 9.6h4.2"/>',
@@ -386,7 +391,7 @@ const WM_LEN = (() => {
   svg.remove(); return out;
 })();
 const WM_TOTAL = WM_LEN.reduce((a, b) => a + b, 0);
-let wmBox = [0, 0, 1, 1], hero = null, introDone = RM;
+let wmBox = [0, 0, 1, 1], hero = null, introDone = RM || LITE;
 const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 function heroLayout() {
   const top = safeT + 58, bottom = panel.y - panel.hh - 26, avail = Math.max(120, bottom - top);
@@ -398,18 +403,27 @@ function heroLayout() {
   hero = { logo: { cx: W / 2, y: y0, h: logoH, w: logoH * LOGO_AR }, wm: { x: W / 2 - wmW / 2, y: y0 + logoH + gap, w: wmW, h: wmH }, tagY: y0 + logoH + gap + wmH + 30, stroke: clamp(logoH * .021, 2.6, 6) };
   wmBox = [Math.min(hero.wm.x, W / 2 - hero.logo.w / 2), y0, Math.max(hero.wm.x + wmW, W / 2 + hero.logo.w / 2), y0 + logoH + gap + wmH];
 }
+let gridCanvas = null;
 function drawText(now = performance.now()) {
   heroLayout();
-  const el = RM ? 1e9 : now - t0;
+  const el = RM || LITE ? 1e9 : now - t0;
   const td = Math.min(2, window.devicePixelRatio || 1);
   if (textCanvas.width !== Math.round(W * td) || textCanvas.height !== Math.round(H * td)) { textCanvas.width = Math.round(W * td); textCanvas.height = Math.round(H * td); }
   const c = tctx; c.setTransform(td, 0, 0, td, 0, 0);
   c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
   c.globalCompositeOperation = 'lighter';
-  c.fillStyle = 'rgba(0,255,0,.12)';
-  for (let y = 11; y < H; y += 22) for (let x = (W % 22) / 2; x < W; x += 22) c.fillRect(x - .6, y - .6, 1.2, 1.2);
-  c.fillStyle = 'rgba(0,255,0,.05)';
-  for (let k = 1; k < 6; k++) c.fillRect(Math.round(W * k / 6), 0, 1, H);
+  // La trame de points ne change pas pendant l'intro : dessinée une fois, puis recopiée (des milliers de points en moins par image).
+  const gk = W + 'x' + H + 'x' + td;
+  if (!gridCanvas || gridCanvas.k !== gk) {
+    gridCanvas = document.createElement('canvas'); gridCanvas.k = gk;
+    gridCanvas.width = textCanvas.width; gridCanvas.height = textCanvas.height;
+    const g = gridCanvas.getContext('2d'); g.setTransform(td, 0, 0, td, 0, 0);
+    g.fillStyle = 'rgba(0,255,0,.12)';
+    for (let y = 11; y < H; y += 22) for (let x = (W % 22) / 2; x < W; x += 22) g.fillRect(x - .6, y - .6, 1.2, 1.2);
+    g.fillStyle = 'rgba(0,255,0,.05)';
+    for (let k = 1; k < 6; k++) g.fillRect(Math.round(W * k / 6), 0, 1, H);
+  }
+  c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(gridCanvas, 0, 0); c.setTransform(td, 0, 0, td, 0, 0);
   // le logo
   if (logoReady) {
     const la = clamp(el / 1000, 0, 1), sc = .94 + .06 * ease(la), L = hero.logo;
@@ -442,12 +456,30 @@ function drawText(now = performance.now()) {
 function resize() {
   layout();
   if (!gl) return placeFallback();
-  dpr = Math.min(2, window.devicePixelRatio || 1);
-  const maxPx = 2.6e6; if (W * H * dpr * dpr > maxPx) dpr = Math.sqrt(maxPx / (W * H));
-  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-  gl.viewport(0, 0, cv.width, cv.height);
+  sizeGL();
   drawText();
 }
+// Taille de l'image calculée par le WebGL. q (qualité, 0.5 à 1) baisse toute seule si l'appareil n'arrive pas
+// à suivre, et reste mémorisée pour la prochaine visite. Une télé démarre directement plus bas.
+let q = 1;
+try { q = clamp(parseFloat(localStorage.getItem('cheff.q')) || (LITE ? .75 : 1), .5, 1); } catch (e) {}
+function sizeGL() {
+  dpr = Math.min(2, window.devicePixelRatio || 1) * q;
+  const maxPx = (LITE ? 1.1e6 : 2.6e6) * q * q; if (W * H * dpr * dpr > maxPx) dpr = Math.sqrt(maxPx / (W * H));
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  gl.viewport(0, 0, cv.width, cv.height);
+}
+let pAcc = 0, pN = 0;
+function perf(dt) {
+  if (!introDone || document.hidden) return;
+  pAcc += dt; pN++;
+  if (pAcc < 1500 || pN < 8) return; // bilan toutes les 1,5 s environ
+  const avg = pAcc / pN; pAcc = 0; pN = 0;
+  if (avg > 26 && q > .51) { q = Math.max(.5, q * (avg > 50 ? .65 : .8)); try { localStorage.setItem('cheff.q', q.toFixed(2)); } catch (e) {} sizeGL(); }
+}
+// Au repos (aucun geste depuis 3 s) sur un appareil lent, on redessine une image sur deux (une sur trois sur une télé).
+let lastInput = performance.now(), skip = 0;
+['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'].forEach(ev => addEventListener(ev, () => { lastInput = performance.now(); }, { passive: true, capture: true }));
 
 /* ---------- ouverture d'une app ---------- */
 const card = $('card');
@@ -602,6 +634,8 @@ function frame(now) {
     if (open.mt === 1 && open.m > .9) card.classList.add('live');
   }
   if (!gl) { requestAnimationFrame(frame); return; }
+  perf(dt);
+  if ((LITE || q < 1) && introDone && !open && now - lastInput > 3000 && (skip = (skip + 1) % (LITE ? 3 : 2)) !== 0) { requestAnimationFrame(frame); return; }
 
   drops.forEach((d, i) => {
     const hidden = open && open.i === i;
@@ -637,9 +671,13 @@ try { if (gl) initGL(); } catch (err) { console.error(err); }
 resize();
 drops.forEach(d => { d.x = slots[d.slot].x; d.y = slots[d.slot].y + (RM ? 0 : 26); });
 addEventListener('resize', resize);
-if (document.fonts && document.fonts.load) {
+const fontsThen = () => {
+  if (!document.fonts || !document.fonts.load) return;
   Promise.all([document.fonts.load('italic 600 100px "Bodoni Moda"'), document.fonts.load('italic 500 60px "Bodoni Moda"'), document.fonts.load('500 11px Inter'), document.fonts.load('400 15px Inter')]).then(() => { if (gl) drawText(); }).catch(() => {});
-}
+};
+fontsThen();
+// Les polices arrivent après l'affichage : on redessine le texte quand elles sont là.
+const gf = $('gf'); if (gf) gf.addEventListener('load', fontsThen);
 requestAnimationFrame(frame);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
