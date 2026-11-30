@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>cheff · tableau de bord</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#070b14">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; manifest-src 'self'; connect-src https://igbztluhosmbxwgdkmwp.supabase.co https://api.github.com; base-uri 'none'; form-action 'none'">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tableau cheff">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@1,96,600&family=Inter:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
+<style>
+/* Tableau de bord privé de cheff.ch : même univers que l'accueil (nuit, or, Bodoni pour le logo),
+   mais tout est fait pour être lu d'un coup d'œil. Une page, aucune bibliothèque. */
+:root{
+  color-scheme: dark;
+  --bg: #070b14;
+  --card: #0d1321;
+  --tile: #131b2c;
+  --line: rgba(255,255,255,.08);
+  --line2: rgba(255,255,255,.15);
+  --ink: #f4efe7;
+  --dim: rgba(244,239,231,.66);
+  --faint: rgba(244,239,231,.48);
+  --gold: #e9cf95;
+  --gold-track: rgba(233,207,149,.16);
+  --good: #0aac23;
+  --warn: #fbb315;
+  --bad: #dc3c3d;
+  --ui: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --serif: 'Bodoni Moda', 'Didot', 'Bodoni 72', Georgia, serif;
+  --gl: max(16px, env(safe-area-inset-left, 0px));
+  --gr: max(16px, env(safe-area-inset-right, 0px));
+}
+*{ box-sizing: border-box; }
+[hidden]{ display: none !important; }
+html{ -webkit-text-size-adjust: 100%; }
+body{
+  margin: 0; min-height: 100vh; color: var(--ink); font: 400 15px/1.5 var(--ui);
+  background: radial-gradient(1100px 520px at 50% -260px, rgba(233,207,149,.11), transparent 70%), var(--bg);
+  -webkit-tap-highlight-color: transparent;
+}
+button{ font: inherit; color: inherit; }
+:focus-visible{ outline: 2px solid var(--gold); outline-offset: 3px; }
+a{ color: inherit; }
+
+/* ---------- mot de passe ---------- */
+.login{ min-height: 100vh; min-height: 100svh; display: grid; place-items: center; padding: 24px var(--gr) 24px var(--gl); }
+.login form{ width: 100%; max-width: 340px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.login .logo{ font-size: 76px; margin-bottom: 2px; }
+.login .kicker{ margin-bottom: 18px; }
+.field{ position: relative; width: 100%; }
+.field input{
+  width: 100%; padding: 15px 84px 15px 16px; border-radius: 14px; border: 1px solid var(--line2);
+  background: rgba(255,255,255,.05); color: var(--ink); font: 500 16px var(--ui); outline: none;
+}
+.field input:focus{ border-color: var(--gold); }
+.show{ position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: 0; color: var(--dim); font: 500 13px var(--ui); padding: 10px; cursor: pointer; }
+.btn{
+  width: 100%; padding: 15px 22px; border-radius: 999px; border: 0; cursor: pointer;
+  font: 600 15px var(--ui); background: linear-gradient(180deg, #f6e3b4, #c9a35e); color: #191207;
+}
+.btn[disabled]{ opacity: .6; cursor: wait; }
+.btn.ghost{ background: rgba(255,255,255,.08); color: var(--ink); border: 1px solid var(--line2); }
+.err{ min-height: 20px; margin: 0; color: #ff9b9b; font: 500 13.5px/1.4 var(--ui); }
+.hint{ margin: 6px 0 0; color: var(--faint); font: 400 13px/1.5 var(--ui); }
+.sr{ position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- tableau ---------- */
+.wrap{ max-width: 1120px; margin: 0 auto; padding: calc(env(safe-area-inset-top, 0px) + 18px) var(--gr) calc(env(safe-area-inset-bottom, 0px) + 28px) var(--gl); }
+.top{ display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.brand{ display: flex; align-items: baseline; gap: 12px; min-width: 0; text-decoration: none; }
+.logo{ font: italic 600 34px/1 var(--serif); color: var(--gold); letter-spacing: -.01em; }
+.kicker{ font: 500 11px var(--ui); letter-spacing: .24em; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
+.live{
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; cursor: pointer; flex: none;
+  background: rgba(255,255,255,.06); border: 1px solid var(--line2); font: 500 13px var(--ui); white-space: nowrap;
+}
+.live .pulse{ width: 8px; height: 8px; border-radius: 50%; background: rgba(244,239,231,.4); }
+.live.ok .pulse{ background: var(--good); animation: pulse 2.2s ease-out infinite; }
+.live.err .pulse{ background: var(--warn); }
+.live .ago{ color: var(--dim); font-variant-numeric: tabular-nums; }
+.live .ago:empty{ display: none; }
+.live .ago::before{ content: '· '; }
+@keyframes pulse{ 0%{ box-shadow: 0 0 0 0 rgba(10,172,35,.55); } 80%,100%{ box-shadow: 0 0 0 7px rgba(10,172,35,0); } }
+
+.banner{ display: flex; gap: 16px; align-items: flex-start; padding: 20px 22px; border-radius: 22px; background: var(--card); border: 1px solid var(--line); margin-bottom: 16px; }
+.banner.good{ border-color: rgba(10,172,35,.38); background: linear-gradient(180deg, rgba(10,172,35,.10), rgba(10,172,35,.02)), var(--card); }
+.banner.warn{ border-color: rgba(251,179,21,.4); background: linear-gradient(180deg, rgba(251,179,21,.10), rgba(251,179,21,.02)), var(--card); }
+.banner.bad{ border-color: rgba(220,60,61,.5); background: linear-gradient(180deg, rgba(220,60,61,.13), rgba(220,60,61,.03)), var(--card); }
+.banner .st{ width: 34px; height: 34px; margin-top: 1px; }
+.banner h1{ margin: 0; font: 600 23px/1.25 var(--ui); letter-spacing: -.01em; }
+.banner p{ margin: 4px 0 0; color: var(--dim); font: 400 14.5px/1.5 var(--ui); }
+.issues{ list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.issues li{ display: flex; gap: 8px; align-items: flex-start; font: 500 14.5px/1.45 var(--ui); }
+.issues .st{ width: 16px; height: 16px; margin-top: 2px; }
+
+.grid{ display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 720px){ .grid{ grid-template-columns: repeat(2, minmax(0, 1fr)); } .wide{ grid-column: 1 / -1; } }
+@media (min-width: 1040px){ .grid{ grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+.card{ background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 20px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.c-head{ display: flex; align-items: center; gap: 12px; min-width: 0; }
+.c-ico{ width: 42px; height: 42px; border-radius: 13px; background: rgba(233,207,149,.10); display: grid; place-items: center; flex: none; }
+.c-ico svg{ width: 23px; height: 23px; stroke: var(--gold); fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.c-title{ min-width: 0; }
+.c-name{ font: 600 17px/1.25 var(--ui); }
+.c-host{ font: 400 13px/1.3 var(--ui); color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pill{ margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px 5px 6px; border-radius: 999px; font: 500 13px var(--ui); white-space: nowrap; background: rgba(255,255,255,.07); flex: none; }
+.pill.good{ background: rgba(10,172,35,.15); }
+.pill.warn{ background: rgba(251,179,21,.15); }
+.pill.bad{ background: rgba(220,60,61,.18); }
+.st{ width: 16px; height: 16px; flex: none; display: block; }
+
+.chips{ display: flex; flex-wrap: wrap; gap: 8px; }
+.chip{ display: inline-flex; align-items: center; gap: 7px; padding: 7px 11px 7px 8px; border-radius: 11px; background: var(--tile); font: 500 13px var(--ui); }
+.chip .st{ width: 14px; height: 14px; }
+.chip b{ font-weight: 400; color: var(--dim); font-variant-numeric: tabular-nums; }
+.relays{ display: flex; flex-wrap: wrap; gap: 6px 14px; margin: -6px 0 0; font: 400 12.5px var(--ui); color: var(--dim); }
+.relays span{ display: inline-flex; align-items: center; gap: 5px; }
+.relays .st{ width: 12px; height: 12px; }
+.note{ margin: 0; font: 400 13px/1.55 var(--ui); color: var(--faint); }
+.c-foot{ margin-top: auto; display: flex; align-items: center; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); font: 400 12.5px/1.4 var(--ui); color: var(--dim); min-height: 52px; }
+.commit{ flex: 1; min-width: 0; }
+.commit div{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.commit .m{ color: var(--faint); }
+.open{ margin-left: auto; flex: none; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line2); text-decoration: none; font: 500 13px var(--ui); white-space: nowrap; }
+.open:hover{ background: rgba(255,255,255,.06); }
+
+.tiles{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 720px){ .tiles{ grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.tile{ background: var(--tile); border-radius: 16px; padding: 14px 16px 15px; min-width: 0; }
+.tile .l{ font: 500 12.5px/1.3 var(--ui); color: var(--dim); }
+.tile .v{ font: 600 clamp(22px, 6vw, 30px)/1.15 var(--ui); margin-top: 6px; letter-spacing: -.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .s{ font: 400 12.5px/1.4 var(--ui); color: var(--faint); margin-top: 3px; overflow-wrap: anywhere; }
+
+.sub{ margin: 0 0 8px; font: 600 14px var(--ui); display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.sub small{ font: 400 12.5px var(--ui); color: var(--faint); }
+.cols{ display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 720px){ .cols{ grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; } }
+.list{ list-style: none; margin: 0; padding: 0; }
+.list li{ display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.list li:first-child{ border-top: 0; padding-top: 2px; }
+.list .main{ flex: 1; min-width: 0; }
+.list .t{ font: 500 14px/1.35 var(--ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list .d{ font: 400 12.5px/1.35 var(--ui); color: var(--faint); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list .n{ font: 500 14px var(--ui); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.empty{ margin: 0; padding: 10px 0; color: var(--faint); font: 400 13.5px var(--ui); }
+
+.chart{ position: relative; }
+.chart svg{ display: block; width: 100%; height: 150px; overflow: visible; }
+.chart .hit{ cursor: default; outline: none; }
+.tip{
+  position: absolute; left: 0; top: 0; pointer-events: none; transform: translate(-50%, calc(-100% - 8px)); opacity: 0; transition: opacity .12s;
+  background: #1c2539; border: 1px solid var(--line2); padding: 6px 10px; border-radius: 10px; font: 500 12.5px var(--ui); white-space: nowrap; z-index: 2;
+}
+.tip.on{ opacity: 1; }
+.spend{ margin: 10px 0 0; font: 400 13px var(--ui); color: var(--dim); }
+
+.meters{ display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 720px){ .meters{ grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; } }
+.meter .row{ display: flex; justify-content: space-between; gap: 12px; font: 500 13.5px var(--ui); }
+.meter .row span:last-child{ color: var(--dim); font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar{ height: 8px; border-radius: 999px; background: var(--gold-track); margin-top: 8px; overflow: hidden; }
+.bar i{ display: block; height: 100%; border-radius: 999px; background: var(--gold); min-width: 8px; }
+.bar.warn{ background: rgba(251,179,21,.18); } .bar.warn i{ background: var(--warn); }
+.bar.bad{ background: rgba(220,60,61,.2); } .bar.bad i{ background: var(--bad); }
+.meter .s{ margin-top: 6px; font: 400 12.5px var(--ui); color: var(--faint); }
+
+.sk{ border-radius: 22px; background: var(--card); border: 1px solid var(--line); min-height: 220px; position: relative; overflow: hidden; }
+.sk::after{ content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.04), transparent); transform: translateX(-100%); animation: sh 1.4s infinite; }
+@keyframes sh{ to{ transform: translateX(100%); } }
+
+.foot{ margin-top: 26px; text-align: center; color: var(--faint); font: 400 13px/1.6 var(--ui); }
+.foot p{ margin: 4px 0; }
+.link{ background: none; border: 0; padding: 4px 2px; color: var(--dim); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font: 500 13px var(--ui); }
+
+dialog{ width: min(380px, calc(100vw - 32px)); border: 1px solid var(--line2); border-radius: 22px; background: #10172a; color: var(--ink); padding: 22px; }
+dialog::backdrop{ background: rgba(3,5,10,.72); }
+dialog h2{ margin: 0 0 4px; font: 600 18px var(--ui); }
+dialog form{ display: grid; gap: 12px; }
+dialog label{ display: grid; gap: 6px; font: 500 13px var(--ui); color: var(--dim); }
+dialog input{ width: 100%; padding: 13px 14px; border-radius: 12px; border: 1px solid var(--line2); background: rgba(255,255,255,.05); color: var(--ink); font: 500 16px var(--ui); outline: none; }
+dialog input:focus{ border-color: var(--gold); }
+dialog .actions{ display: flex; gap: 10px; margin-top: 6px; }
+dialog .actions .btn{ padding: 13px 16px; }
+
+.toast{
+  position: fixed; z-index: 9; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 14px); transform: translate(-50%, -10px); opacity: 0; pointer-events: none;
+  transition: opacity .3s, transform .3s; max-width: calc(100vw - 32px); padding: 11px 16px; border-radius: 14px;
+  background: #1c2539; border: 1px solid var(--line2); font: 500 14px/1.4 var(--ui); text-align: center;
+}
+.toast.on{ opacity: 1; transform: translate(-50%, 0); }
+.fade{ animation: fade .35s ease-out both; }
+@keyframes fade{ from{ opacity: 0; transform: translateY(6px); } }
+@media (max-width: 420px){ .kicker.hide-sm{ display: none; } .live.ok .word{ display: none; } .live.ok .ago::before{ content: none; } }
+@media (prefers-reduced-motion: reduce){ *, *::before, *::after{ animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<noscript><p style="padding:24px;text-align:center">Le tableau de bord a besoin de JavaScript.</p></noscript>
+
+<!-- Écran du mot de passe -->
+<main class="login" id="login" hidden>
+  <form id="login-form" autocomplete="on">
+    <div class="logo" aria-hidden="true">cheff</div>
+    <h1 class="kicker">Tableau de bord</h1>
+    <input class="sr" type="text" name="username" autocomplete="username" value="cheff.ch" tabindex="-1" aria-hidden="true">
+    <div class="field">
+      <label class="sr" for="pw">Mot de passe</label>
+      <input id="pw" name="password" type="password" autocomplete="current-password" placeholder="Mot de passe" required>
+      <button class="show" type="button" id="pw-show" aria-pressed="false">Afficher</button>
+    </div>
+    <button class="btn" id="pw-go" type="submit">Entrer</button>
+    <p class="err" id="pw-err" role="alert"></p>
+    <p class="hint">Accès réservé. Cet appareil restera connecté.</p>
+  </form>
+</main>
+
+<!-- Tableau de bord -->
+<div class="wrap" id="app" hidden>
+  <header class="top">
+    <a class="brand" href="/" aria-label="Retour à cheff.ch"><span class="logo">cheff</span><span class="kicker hide-sm">Tableau de bord</span></a>
+    <button class="live" id="live" type="button" title="Actualiser maintenant"><span class="pulse" aria-hidden="true"></span><span class="word" id="live-word">Vérification…</span><span class="ago" id="live-ago"></span></button>
+  </header>
+  <section id="banner" class="banner" aria-live="polite"></section>
+  <div id="grid" class="grid"></div>
+  <footer class="foot">
+    <p>Sites et serveurs vérifiés depuis Zurich toutes les 30 secondes, tant que cette page est ouverte.</p>
+    <p><button class="link" id="chg" type="button">Changer le mot de passe</button> · <button class="link" id="out" type="button">Se déconnecter</button></p>
+  </footer>
+</div>
+
+<dialog id="dlg">
+  <form id="dlg-form" method="dialog">
+    <h2>Changer le mot de passe</h2>
+    <p class="note">Les autres appareils devront ensuite entrer le nouveau mot de passe.</p>
+    <input class="sr" type="text" name="username" autocomplete="username" value="cheff.ch" tabindex="-1" aria-hidden="true">
+    <label>Mot de passe actuel<input id="cur" type="password" autocomplete="current-password" required></label>
+    <label>Nouveau mot de passe (8 caractères ou plus)<input id="nw" type="password" autocomplete="new-password" minlength="8" required></label>
+    <label>Encore une fois<input id="nw2" type="password" autocomplete="new-password" minlength="8" required></label>
+    <p class="err" id="dlg-err" role="alert"></p>
+    <div class="actions"><button class="btn ghost" type="button" id="dlg-cancel">Annuler</button><button class="btn" type="submit" id="dlg-go">Changer</button></div>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+'use strict';
+/* Service du tableau de bord (Supabase, projet « mes-frais », Zurich). L'adresse est publique :
+   sans le mot de passe, il ne répond rien. Code : supabase/functions/cheff-dashboard/index.ts */
+const API = 'https://igbztluhosmbxwgdkmwp.supabase.co/functions/v1/cheff-dashboard';
+const REFRESH_MS = 30000;
+const GH_MS = 15 * 60 * 1000;
+const TOKEN_KEY = 'cheff-dash-token';
+const GH_KEY = 'cheff-dash-github';
+
+const ICONS = {
+  frais: '<path d="M6 2.8h12v18.4l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4-2 1.4z"/><path d="M9 7.5h6M9 11h6M9 14.5h3.5"/>',
+  ambiance: '<rect x="3.5" y="7" width="11" height="11" rx="2.5" transform="rotate(-12 9 12.5)"/><circle cx="7.6" cy="11.3" r=".9"/><circle cx="10.6" cy="14.2" r=".9"/><path d="M15.5 4.5l.7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7z"/><path d="M19.5 10.5l.4 1 1 .4-1 .4-.4 1-.4-1-1-.4 1-.4z"/>',
+  factures: '<path d="M6 2.8h8.5L19 7.3v13.9H6z"/><path d="M14.5 2.8v4.5H19"/><rect x="8.6" y="12.6" width="4.6" height="4.6" rx=".6"/><path d="M10.9 14.9h.01M15.4 12.8h1.2M15.4 15h1.2M8.8 9.6h4.2"/>',
+  cheff: '<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>'
+};
+// Ordre d'affichage : Mes Frais (le plus de chiffres) en grand, puis les autres.
+const APPS = {
+  frais: { name: 'Mes Frais', url: 'https://mes-frais.cheff.ch/', repo: 'Aleks-lab1/mes-frais', wide: true },
+  ambiance: { name: 'Ambiance', url: 'https://ambiance.cheff.ch/', repo: 'Aleks-lab1/ambiance' },
+  factures: { name: 'Mes Factures', url: 'https://factures.cheff.ch/', repo: 'Aleks-lab1/mes-factures' },
+  cheff: { name: 'cheff.ch', url: 'https://cheff.ch/', repo: 'Aleks-lab1/cheff.ch' }
+};
+const NOTES = {
+  ambiance: 'Les parties passent directement de téléphone à téléphone : rien n’est enregistré, donc pas de compteur de joueurs. Site sur GitHub Pages.',
+  factures: 'Tes factures restent privées : elles ne se lisent qu’avec le mot de passe de Mes Factures. Site et synchronisation sur Netlify.',
+  cheff: 'Ta page d’accueil avec les 3 apps. Site sur GitHub Pages.'
+};
+// Forfait gratuit Supabase.
+const QUOTA = { storage: 1024 ** 3, db: 500 * 1024 ** 2 };
+
+const ST = {
+  good: '<svg class="st" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#0aac23"/><path d="M4.6 8.3l2.2 2.2 4.6-4.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  warn: '<svg class="st" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.6l6.8 12.2H1.2z" fill="#fbb315" stroke="#fbb315" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 6.1v3.4" stroke="#0b0b0b" stroke-width="1.7" stroke-linecap="round"/><circle cx="8" cy="11.8" r="1" fill="#0b0b0b"/></svg>',
+  bad: '<svg class="st" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#dc3c3d"/><path d="M5.4 5.4l5.2 5.2M10.6 5.4l-5.2 5.2" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  wait: '<svg class="st" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="rgba(244,239,231,.4)" stroke-width="2"/></svg>'
+};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nf = new Intl.NumberFormat('de-CH');
+const nf2 = new Intl.NumberFormat('de-CH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const num = n => nf.format(n || 0);
+const money = (v, c) => v == null ? '' : nf2.format(v) + ' ' + esc(c || 'CHF');
+const plural = (n, one, many) => num(n) + ' ' + (n > 1 ? (many || one + 's') : one);
+const ms = v => v >= 1000 ? (v / 1000).toFixed(1).replace('.', ',') + ' s' : Math.round(v) + ' ms';
+function bytes(n) {
+  if (n >= 1024 ** 3) return (n / 1024 ** 3).toFixed(n >= 10 * 1024 ** 3 ? 0 : 1).replace('.', ',') + ' Go';
+  if (n >= 1024 ** 2) return Math.round(n / 1024 ** 2) + ' Mo';
+  if (n >= 1024) return Math.round(n / 1024) + ' ko';
+  return (n || 0) + ' o';
+}
+function ago(iso) {
+  if (!iso) return '';
+  const s = (Date.now() - Date.parse(iso)) / 1000;
+  if (s < 60) return 'à l’instant';
+  if (s < 3600) return 'il y a ' + Math.round(s / 60) + ' min';
+  if (s < 86400) return 'il y a ' + Math.round(s / 3600) + ' h';
+  const d = Math.round(s / 86400);
+  if (d === 1) return 'hier';
+  if (d < 30) return 'il y a ' + d + ' jours';
+  return 'le ' + new Date(iso).toLocaleDateString('fr-CH', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+function agoShort(iso) {
+  const s = (Date.now() - Date.parse(iso)) / 1000;
+  if (s < 60) return 'maintenant';
+  if (s < 3600) return 'il y a ' + Math.round(s / 60) + ' min';
+  if (s < 86400) return 'il y a ' + Math.round(s / 3600) + ' h';
+  return 'il y a ' + Math.round(s / 86400) + ' j';
+}
+const when = iso => new Date(iso).toLocaleString('fr-CH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', ' à');
+const dayOf = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const dayShort = s => dayOf(s).toLocaleDateString('fr-CH', { day: 'numeric', month: 'short' });
+const dayLong = s => dayOf(s).toLocaleDateString('fr-CH', { weekday: 'long', day: 'numeric', month: 'long' });
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* navigation privée */ } },
+  del(k) { try { localStorage.removeItem(k); } catch (e) { /* navigation privée */ } }
+};
+
+let token = store.get(TOKEN_KEY);
+let data = null, commits = {}, lastOk = 0, failing = false, busy = false, timer = 0, ghTimer = 0;
+
+/* ---------- appels au service ---------- */
+async function call(action, body) {
+  let res;
+  try {
+    res = await fetch(API, {
+      method: 'POST', cache: 'no-store',
+      headers: Object.assign({ 'content-type': 'application/json' }, token ? { 'x-dashboard-token': token } : {}),
+      body: JSON.stringify(Object.assign({ action }, body || {}))
+    });
+  } catch (e) {
+    const err = new Error('Pas de connexion internet.'); err.status = 0; throw err;
+  }
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) { const err = new Error(out.error || 'Erreur ' + res.status); err.status = res.status; err.code = out.code; throw err; }
+  return out;
+}
+
+/* ---------- toast ---------- */
+let toastT = 0;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3200); }
+
+/* ---------- écrans ---------- */
+function showLogin(msg) {
+  clearTimeout(timer); clearTimeout(ghTimer);
+  $('app').hidden = true; $('login').hidden = false;
+  $('pw-err').textContent = msg || '';
+  setTimeout(() => $('pw').focus(), 50);
+}
+function showApp() {
+  $('login').hidden = true; $('app').hidden = false;
+  if (!data) {
+    $('banner').className = 'banner';
+    $('banner').innerHTML = ST.wait.replace('class="st"', 'class="st" style="width:34px;height:34px"') + '<div><h1>Vérification en cours…</h1><p>On interroge chaque site et chaque serveur.</p></div>';
+    $('grid').innerHTML = '<div class="sk wide" style="min-height:420px"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div>';
+  }
+  refresh();
+  loadCommits();
+}
+function logout(msg) {
+  token = null; data = null; store.del(TOKEN_KEY);
+  showLogin(msg);
+}
+
+$('pw-show').addEventListener('click', () => {
+  const p = $('pw'), on = p.type === 'password';
+  p.type = on ? 'text' : 'password';
+  $('pw-show').textContent = on ? 'Masquer' : 'Afficher';
+  $('pw-show').setAttribute('aria-pressed', String(on));
+});
+$('login-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const pw = $('pw').value;
+  if (!pw) return;
+  $('pw-go').disabled = true; $('pw-go').textContent = 'Vérification…'; $('pw-err').textContent = '';
+  try {
+    const out = await call('login', { password: pw });
+    token = out.token; store.set(TOKEN_KEY, token);
+    $('pw').value = '';
+    showApp();
+  } catch (err) {
+    $('pw-err').textContent = err.message;
+    $('pw').select();
+  } finally {
+    $('pw-go').disabled = false; $('pw-go').textContent = 'Entrer';
+  }
+});
+
+/* ---------- actualisation ---------- */
+async function refresh() {
+  if (busy || !token) return;
+  busy = true; clearTimeout(timer);
+  if (!data) setLive('wait');
+  try {
+    data = await call('stats');
+    lastOk = Date.now(); failing = false;
+    render();
+  } catch (err) {
+    if (err.status === 401) { busy = false; return logout('Entre à nouveau le mot de passe.'); }
+    failing = true;
+    if (!data) {
+      $('banner').className = 'banner warn';
+      $('banner').innerHTML = ST.warn.replace('class="st"', 'class="st" style="width:34px;height:34px"') + '<div><h1>Tableau de bord injoignable</h1><p>' + esc(err.message) + ' Nouvel essai dans 30 secondes.</p></div>';
+    }
+  } finally {
+    busy = false;
+    tickLive();
+    if (token) timer = setTimeout(() => { if (!document.hidden) refresh(); }, REFRESH_MS);
+  }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && token && Date.now() - lastOk > 10000) refresh(); });
+window.addEventListener('online', () => { if (token) refresh(); });
+$('live').addEventListener('click', () => { if (!busy) { setLive('wait'); refresh(); } });
+
+function setLive(state) {
+  const l = $('live');
+  l.className = 'live ' + (state === 'wait' ? '' : state);
+  if (state === 'wait') { $('live-word').textContent = 'Vérification…'; $('live-ago').textContent = ''; }
+}
+function tickLive() {
+  if (busy && !data) return;
+  if (failing) { setLive('err'); $('live-word').textContent = 'Connexion perdue'; $('live-ago').textContent = lastOk ? agoShort(new Date(lastOk).toISOString()) : ''; return; }
+  if (!lastOk) return;
+  setLive('ok');
+  const s = Math.round((Date.now() - lastOk) / 1000);
+  $('live-word').textContent = 'En direct';
+  $('live-ago').textContent = s < 3 ? 'à jour' : s < 60 ? 'il y a ' + s + ' s' : agoShort(new Date(lastOk).toISOString());
+}
+setInterval(tickLive, 1000);
+
+/* ---------- lecture de l'état ---------- */
+function probeState(p) { if (!p) return 'wait'; if (!p.ok) return 'bad'; return p.ms > 2500 ? 'warn' : 'good'; }
+function probeText(p) {
+  const s = probeState(p);
+  if (s === 'wait') return '…';
+  if (s === 'bad') return p.error === 'timeout' ? 'ne répond pas' : p.status ? 'erreur ' + p.status : 'injoignable';
+  return (s === 'warn' ? 'lent · ' : '') + ms(p.ms);
+}
+const chip = (state, label, value) => '<span class="chip">' + ST[state] + esc(label) + (value ? ' <b>' + esc(value) + '</b>' : '') + '</span>';
+
+function assess(id, a) {
+  const name = APPS[id].name, issues = [], chips = [];
+  const site = probeState(a.site);
+  chips.push(chip(site, 'Site', probeText(a.site)));
+  if (site === 'bad') issues.push(['bad', name + ' : le site ne répond pas']);
+  if (site === 'warn') issues.push(['warn', name + ' : le site est lent (' + ms(a.site.ms) + ')']);
+  let extra = '';
+  if (id === 'frais') {
+    const api = a.api && a.api.ok ? probeState(a.api) : 'bad';
+    const db = a.db && a.db.ok ? probeState(a.db) : 'bad';
+    chips.push(chip(api, 'Serveur', api === 'bad' ? 'ne répond pas' : ms(a.api.ms)));
+    chips.push(chip(db, 'Base', db === 'bad' ? 'injoignable' : ms(a.db.ms)));
+    if (api === 'bad') issues.push(['bad', 'Mes Frais : le serveur ne répond pas, les tickets ne se synchronisent plus']);
+    if (db === 'bad') issues.push(['bad', 'Mes Frais : la base de données ne répond pas']);
+  }
+  if (id === 'factures') {
+    const api = a.api && a.api.ok ? probeState(a.api) : 'bad';
+    chips.push(chip(api, 'Synchronisation', api === 'bad' ? 'ne répond pas' : ms(a.api.ms)));
+    if (api === 'bad') issues.push(['bad', 'Mes Factures : la synchronisation ne répond pas']);
+    else if (!a.api.configured) issues.push(['warn', 'Mes Factures : la synchronisation n’a pas encore de mot de passe']);
+  }
+  if (id === 'ambiance') {
+    const peer = probeState(a.peer), relays = a.relays || [], up = relays.filter(r => r.ok).length;
+    chips.push(chip(peer, 'Mise en relation', peer === 'bad' ? 'indisponible' : ms(a.peer.ms)));
+    chips.push(chip(up ? 'good' : 'bad', 'Relais de secours', up + ' sur ' + relays.length));
+    extra = '<div class="relays" aria-label="Relais de secours">' + relays.map(r => '<span>' + ST[r.ok ? 'good' : 'bad'] + esc(r.name) + (r.ok ? '' : ' (en panne)') + '</span>').join('') + '</div>';
+    if (peer === 'bad' && !up) issues.push(['bad', 'Ambiance : le jeu en ligne est impossible (ni mise en relation, ni relais)']);
+    else if (!up) issues.push(['warn', 'Ambiance : aucun relais de secours ne répond (le jeu en ligne marche, sauf réseaux difficiles)']);
+    else if (peer === 'bad') issues.push(['warn', 'Ambiance : la mise en relation directe est en panne, les parties passent par les relais']);
+  }
+  const worst = issues.some(i => i[0] === 'bad') ? 'bad' : issues.length ? 'warn' : 'good';
+  const pill = site === 'bad' ? 'Hors ligne' : worst === 'bad' ? 'Problème' : worst === 'warn' ? (issues.length === 1 && site === 'warn' ? 'Lent' : 'À surveiller') : 'En ligne';
+  return { issues, chips: chips.join(''), extra, worst, pill };
+}
+
+/* ---------- affichage ---------- */
+function render() {
+  const apps = data.apps, ids = Object.keys(APPS), res = {};
+  ids.forEach(id => { res[id] = assess(id, apps[id] || {}); });
+  const issues = ids.flatMap(id => res[id].issues);
+  const bad = issues.filter(i => i[0] === 'bad').length;
+  const level = bad ? 'bad' : issues.length ? 'warn' : 'good';
+  const big = ST[level].replace('class="st"', 'class="st" style="width:34px;height:34px"');
+  const title = level === 'good' ? 'Tout fonctionne' : level === 'bad' ? (bad > 1 ? bad + ' problèmes' : '1 problème') : 'À surveiller';
+  const sitesUp = ids.filter(id => probeState(apps[id] && apps[id].site) !== 'bad').length;
+  const sub = level === 'good' ? 'Les ' + ids.length + ' sites sont en ligne et tous leurs serveurs répondent.' : sitesUp + ' site' + (sitesUp > 1 ? 's' : '') + ' en ligne sur ' + ids.length + '.';
+  $('banner').className = 'banner ' + level;
+  $('banner').innerHTML = big + '<div><h1>' + title + '</h1><p>' + sub + '</p>' +
+    (issues.length ? '<ul class="issues">' + issues.map(i => '<li>' + ST[i[0]] + '<span>' + esc(i[1]) + '</span></li>').join('') + '</ul>' : '') + '</div>';
+
+  const first = !$('grid').querySelector('.card');
+  $('grid').innerHTML = ids.map(id => card(id, res[id], apps[id] || {})).join('');
+  if (first) $('grid').querySelectorAll('.card').forEach((c, i) => { c.classList.add('fade'); c.style.animationDelay = (i * 60) + 'ms'; });
+  const ch = $('chart');
+  if (ch && apps.frais && apps.frais.stats) drawChart(ch, apps.frais.stats.daily || []);
+}
+
+function card(id, r, a) {
+  const app = APPS[id];
+  const host = app.url.replace(/^https:\/\//, '').replace(/\/$/, '');
+  const c = commits[id];
+  return '<article class="card' + (app.wide ? ' wide' : '') + '" id="app-' + id + '">' +
+    '<div class="c-head"><div class="c-ico"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[id] + '</svg></div>' +
+    '<div class="c-title"><div class="c-name">' + esc(app.name) + '</div><div class="c-host">' + esc(host) + '</div></div>' +
+    '<span class="pill ' + r.worst + '">' + ST[r.worst] + esc(r.pill) + '</span></div>' +
+    '<div class="chips">' + r.chips + '</div>' + r.extra +
+    (id === 'frais' ? fraisBody(a.stats) : '<p class="note">' + esc(NOTES[id]) + '</p>') +
+    '<div class="c-foot"><div class="commit">' +
+    (c ? '<div>Dernière version : ' + esc(ago(c.at)) + '</div><div class="m" title="' + esc(c.msg) + '">« ' + esc(c.msg) + ' »</div>' : '<div class="m">' + (id === 'frais' ? 'Site sur Netlify, serveur et base sur Supabase (Zurich).' : '') + '</div>') +
+    '</div><a class="open" href="' + app.url + '" target="_blank" rel="noopener">Ouvrir ↗</a></div></article>';
+}
+
+function fraisBody(s) {
+  if (!s) return '<p class="note">Les chiffres sont indisponibles pour le moment (base de données injoignable).</p>';
+  const online = s.online_now || [];
+  const tiles = [
+    ['En ligne maintenant', num(online.length), online.length ? online.map(esc).join(', ') : 'Personne en ce moment'],
+    ['Tickets aujourd’hui', num(s.receipts_today), num(s.receipts_7d) + ' ces 7 derniers jours'],
+    ['Tickets au total', num(s.receipts), plural(s.teams, 'espace') + ' · ' + plural(s.devices, 'appareil')],
+    ['Dernière activité', s.last_seen ? agoShort(s.last_seen) : '—', s.last_seen ? 'le ' + when(s.last_seen) + ' · ' + plural(s.active_7d, 'appareil') + ' actif' + (s.active_7d > 1 ? 's' : '') + ' cette semaine' : 'Aucune visite']
+  ];
+  const spend = (s.spend_month || []).filter(x => x.total);
+  const month = new Date().toLocaleDateString('fr-CH', { month: 'long' });
+  const recent = (s.recent || []).map(r =>
+    '<li><div class="main"><div class="t">' + esc(r.merchant || 'Ticket sans commerçant') + '</div><div class="d">' + esc([ago(r.at), r.who, r.team].filter(Boolean).join(' · ')) + '</div></div>' +
+    '<div class="n">' + money(r.amount, r.currency) + '</div></li>').join('');
+  const teams = (s.team_list || []).map(t =>
+    '<li><div class="main"><div class="t">' + esc(t.name) + '</div><div class="d">' + plural(t.devices, 'appareil') + (t.last_activity ? ' · actif ' + esc(ago(t.last_activity)) : '') + '</div></div>' +
+    '<div class="n">' + plural(t.receipts, 'ticket') + '</div></li>').join('');
+  return '<div class="tiles">' + tiles.map(t => '<div class="tile"><div class="l">' + t[0] + '</div><div class="v">' + t[1] + '</div><div class="s">' + t[2] + '</div></div>').join('') + '</div>' +
+    '<div><h3 class="sub">Tickets ajoutés <small>14 derniers jours</small></h3><div class="chart" id="chart"></div>' +
+    (spend.length ? '<p class="spend">Montant des tickets datés de ' + esc(month) + ' : ' + spend.map(x => money(x.total, x.currency)).join(' + ') + '</p>' : '') + '</div>' +
+    '<div class="cols"><div><h3 class="sub">Derniers tickets</h3>' + (recent ? '<ul class="list">' + recent + '</ul>' : '<p class="empty">Aucun ticket pour l’instant.</p>') + '</div>' +
+    '<div><h3 class="sub">Espaces</h3>' + (teams ? '<ul class="list">' + teams + '</ul>' : '<p class="empty">Aucun espace.</p>') + '</div></div>' +
+    '<div class="meters">' + meter('Photos et PDF des tickets', s.storage_bytes, QUOTA.storage, plural(s.files, 'fichier')) + meter('Base de données', s.db_bytes, QUOTA.db, 'Tickets, espaces et comptes') + '</div>';
+}
+
+function meter(label, used, max, sub) {
+  const pct = Math.min(100, used / max * 100);
+  const cls = pct >= 90 ? 'bad' : pct >= 75 ? 'warn' : '';
+  return '<div class="meter"><div class="row"><span>' + esc(label) + '</span><span>' + bytes(used) + ' sur ' + bytes(max) + '</span></div>' +
+    '<div class="bar ' + cls + '" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(pct) + '" aria-label="' + esc(label) + ' : ' + Math.round(pct) + ' % utilisés"><i style="width:' + pct.toFixed(1) + '%"></i></div>' +
+    '<div class="s">' + Math.round(pct) + ' % du forfait gratuit · ' + esc(sub) + '</div></div>';
+}
+
+/* ---------- graphique : tickets ajoutés par jour ---------- */
+function drawChart(el, daily) {
+  if (!daily.length) { el.innerHTML = ''; return; }
+  const max = Math.max.apply(null, daily.map(d => d.n));
+  if (!max) { el.innerHTML = '<p class="empty">Aucun ticket ajouté ces 14 derniers jours.</p>'; return; }
+  const W = el.clientWidth || 300, H = 150, top = 22, bottom = 26, ph = H - top - bottom, base = top + ph;
+  const n = daily.length, slot = W / n, bw = Math.min(24, Math.max(6, slot * .6)), r = 4;
+  let maxI = 0; daily.forEach((d, i) => { if (d.n >= daily[maxI].n) maxI = i; });
+  const geo = daily.map((d, i) => { const h = d.n ? Math.max(3, d.n / max * ph) : 0; return { x: i * slot + (slot - bw) / 2, h, y: base - h }; });
+  const bar = g => { const rr = Math.min(r, g.h, bw / 2); return 'M' + g.x + ',' + base + 'V' + (g.y + rr) + 'A' + rr + ',' + rr + ' 0 0 1 ' + (g.x + rr) + ',' + g.y + 'H' + (g.x + bw - rr) + 'A' + rr + ',' + rr + ' 0 0 1 ' + (g.x + bw) + ',' + (g.y + rr) + 'V' + base + 'Z'; };
+  const lbl = (x, txt, anchor) => '<text x="' + x + '" y="' + (H - 6) + '" text-anchor="' + anchor + '" fill="rgba(244,239,231,.5)" font-size="11.5" font-family="Inter, system-ui, sans-serif">' + txt + '</text>';
+  let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="group" aria-label="Tickets ajoutés par jour, 14 derniers jours">';
+  svg += '<line x1="0" x2="' + W + '" y1="' + (base + .5) + '" y2="' + (base + .5) + '" stroke="rgba(255,255,255,.16)" stroke-width="1"/>';
+  geo.forEach((g, i) => { if (g.h) svg += '<path class="b" data-i="' + i + '" d="' + bar(g) + '" fill="#e9cf95"/>'; });
+  svg += '<text x="' + (geo[maxI].x + bw / 2) + '" y="' + (geo[maxI].y - 7) + '" text-anchor="middle" fill="rgba(244,239,231,.75)" font-size="12" font-weight="500" font-family="Inter, system-ui, sans-serif">' + num(max) + '</text>';
+  svg += lbl(0, esc(dayShort(daily[0].day)), 'start');
+  svg += lbl(geo[Math.floor(n / 2)].x + bw / 2, esc(dayShort(daily[Math.floor(n / 2)].day)), 'middle');
+  svg += lbl(W, 'auj.', 'end');
+  daily.forEach((d, i) => { svg += '<rect class="hit" data-i="' + i + '" x="' + (i * slot) + '" y="0" width="' + slot + '" height="' + base + '" fill="transparent" tabindex="0" role="img" aria-label="' + esc(dayLong(d.day)) + ' : ' + plural(d.n, 'ticket') + '"/>'; });
+  svg += '</svg><div class="tip" id="tip"></div>';
+  el.innerHTML = svg;
+  const tip = el.querySelector('.tip');
+  const show = i => {
+    const d = daily[i], g = geo[i];
+    tip.textContent = dayLong(d.day).replace(/^./, c => c.toUpperCase()) + ' · ' + plural(d.n, 'ticket');
+    tip.style.left = Math.min(Math.max(g.x + bw / 2, 80), W - 80) + 'px'; tip.style.top = (g.h ? g.y : base) + 'px';
+    tip.classList.add('on');
+    el.querySelectorAll('.b').forEach(b => { b.style.opacity = +b.dataset.i === i ? '1' : '.45'; });
+  };
+  const hide = () => { tip.classList.remove('on'); el.querySelectorAll('.b').forEach(b => { b.style.opacity = ''; }); };
+  el.querySelectorAll('.hit').forEach(h => {
+    const i = +h.dataset.i;
+    h.addEventListener('pointerenter', () => show(i));
+    h.addEventListener('pointerdown', () => show(i));
+    h.addEventListener('focus', () => show(i));
+    h.addEventListener('pointerleave', hide);
+    h.addEventListener('blur', hide);
+  });
+}
+let rzT = 0;
+window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { const ch = $('chart'); if (ch && data && data.apps.frais && data.apps.frais.stats) drawChart(ch, data.apps.frais.stats.daily || []); }, 150); });
+
+/* ---------- dernière mise à jour du code (GitHub, dépôts publics) ---------- */
+async function loadCommits() {
+  clearTimeout(ghTimer);
+  ghTimer = setTimeout(loadCommits, GH_MS);
+  let cache = null;
+  try { cache = JSON.parse(store.get(GH_KEY) || 'null'); } catch (e) { cache = null; }
+  if (cache && Date.now() - cache.at < GH_MS) { commits = cache.data || {}; if (data) render(); return; }
+  const out = {};
+  await Promise.all(Object.keys(APPS).map(async id => {
+    try {
+      const r = await fetch('https://api.github.com/repos/' + APPS[id].repo + '/commits?per_page=1', { headers: { accept: 'application/vnd.github+json' } });
+      if (!r.ok) return;
+      const list = await r.json(), c = list && list[0];
+      if (c && c.commit) out[id] = { at: c.commit.committer.date, msg: String(c.commit.message || '').split('\n')[0].slice(0, 140) };
+    } catch (e) { /* GitHub injoignable : on garde l'ancien */ }
+  }));
+  if (Object.keys(out).length) { commits = Object.assign({}, commits, out); store.set(GH_KEY, JSON.stringify({ at: Date.now(), data: commits })); }
+  else if (cache) commits = cache.data || {};
+  if (data) render();
+}
+
+/* ---------- mot de passe : changer / se déconnecter ---------- */
+const dlg = $('dlg');
+$('chg').addEventListener('click', () => { $('dlg-form').reset(); $('dlg-err').textContent = ''; dlg.showModal(); });
+$('dlg-cancel').addEventListener('click', () => dlg.close());
+$('dlg-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  if ($('nw').value !== $('nw2').value) { $('dlg-err').textContent = 'Les deux nouveaux mots de passe ne sont pas pareils.'; return; }
+  $('dlg-go').disabled = true; $('dlg-err').textContent = '';
+  try {
+    const out = await call('password', { current: $('cur').value, next: $('nw').value });
+    token = out.token; store.set(TOKEN_KEY, token);
+    dlg.close(); toast('Mot de passe changé. Les autres appareils devront l’entrer à nouveau.');
+  } catch (err) {
+    if (err.status === 401 && err.code === 'auth') { dlg.close(); return logout('Entre à nouveau le mot de passe.'); }
+    $('dlg-err').textContent = err.message;
+  } finally { $('dlg-go').disabled = false; }
+});
+$('out').addEventListener('click', () => { logout('Tu es déconnecté de cet appareil.'); });
+
+/* ---------- démarrage ---------- */
+if (token) showApp(); else showLogin();
+</script>
+</body>
+</html>
