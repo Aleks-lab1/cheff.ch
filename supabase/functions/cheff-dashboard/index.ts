@@ -1,7 +1,8 @@
 // cheff.ch : service du tableau de bord privé (cheff.ch/dashboard/), une seule personne.
 // - Mot de passe vérifié ici (PBKDF2-SHA256) ; l'appareil reçoit un jeton signé (HMAC) valable 1 an.
 // - 5 mots de passe faux de suite : 15 minutes de pause. Changer le mot de passe déconnecte tous les appareils.
-// - Les sites et les serveurs sont vérifiés d'ici (Supabase, Zurich) ; les chiffres de Mes Frais viennent de dashboard_stats().
+// - Les sites et les serveurs sont vérifiés d'ici (Supabase, Zurich) ; les chiffres de Mes Frais viennent de dashboard_stats(),
+//   les visiteurs des apps de dashboard_visits().
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -184,7 +185,8 @@ const slim = (p: Probe) => ({ ok: p.ok, status: p.status, ms: p.ms, ...(p.error 
 async function stats() {
   const t0 = performance.now();
   const statsP = db.rpc('dashboard_stats').then((r) => ({ r, ms: Math.round(performance.now() - t0) }));
-  const [sites, peer, relays, facturesApi, fraisApi, frais] = await Promise.all([
+  const [visits, sites, peer, relays, facturesApi, fraisApi, frais] = await Promise.all([
+    db.rpc('dashboard_visits'),
     Promise.all(Object.entries(SITES).map(async ([id, url]) => [id, slim(await probe(url))] as const)),
     probe(PEERJS),
     Promise.all(RELAYS.map(async (r) => ({ name: r.name, ...(await wsProbe(r.url)) }))),
@@ -196,6 +198,8 @@ async function stats() {
   const site = Object.fromEntries(sites);
   return {
     at: new Date().toISOString(),
+    // Visiteurs de chaque app : en ce moment, aujourd'hui, 7 et 30 jours, et par jour (compteur anonyme, voir dashboard.sql).
+    visits: visits.error ? null : visits.data,
     apps: {
       ambiance: { site: site.ambiance, peer: slim(peer), relays },
       factures: {

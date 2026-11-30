@@ -175,6 +175,27 @@ a{ color: inherit; }
 .bar.bad{ background: rgba(220,60,61,.2); } .bar.bad i{ background: var(--bad); }
 .meter .s{ margin-top: 6px; font: 400 12.5px var(--ui); color: var(--faint); }
 
+/* En ce moment : personnes qui utilisent les apps */
+.now{ display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 720px){ .now{ grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 32px; } }
+.nl{ display: flex; align-items: center; gap: 8px; font: 500 13px var(--ui); color: var(--dim); }
+.dot{ width: 9px; height: 9px; border-radius: 50%; background: rgba(244,239,231,.3); flex: none; }
+.dot.on{ background: var(--good); animation: pulse 2.2s ease-out infinite; }
+.hero{ font: 600 64px/1 var(--ui); letter-spacing: -.03em; margin: 10px 0 4px; }
+.ns{ font: 400 14px/1.45 var(--ui); color: var(--dim); }
+.per{ list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 2px; }
+.per li{ display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font: 500 14px var(--ui); }
+.per li:first-child{ border-top: 0; }
+.per svg{ width: 18px; height: 18px; stroke: var(--gold); fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.per .n{ margin-left: auto; font-variant-numeric: tabular-nums; }
+.per .zero{ color: var(--faint); }
+.pair{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
+.since{ grid-column: 1 / -1; margin: -6px 0 0; font: 400 12.5px/1.5 var(--ui); color: var(--faint); }
+.mini{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mini > div{ background: var(--tile); border-radius: 14px; padding: 10px 12px; min-width: 0; }
+.mini b{ display: block; font: 600 22px/1.15 var(--ui); letter-spacing: -.01em; }
+.mini span{ display: block; font: 400 12px/1.3 var(--ui); color: var(--faint); margin-top: 2px; }
+
 .sk{ border-radius: 22px; background: var(--card); border: 1px solid var(--line); min-height: 220px; position: relative; overflow: hidden; }
 .sk::after{ content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.04), transparent); transform: translateX(-100%); animation: sh 1.4s infinite; }
 @keyframes sh{ to{ transform: translateX(100%); } }
@@ -234,7 +255,7 @@ dialog .actions .btn{ padding: 13px 16px; }
   <section id="banner" class="banner" aria-live="polite"></section>
   <div id="grid" class="grid"></div>
   <footer class="foot">
-    <p>Sites et serveurs vérifiés depuis Zurich toutes les 30 secondes, tant que cette page est ouverte.</p>
+    <p>Sites, serveurs et visiteurs actualisés toutes les 30 secondes, tant que cette page est ouverte (vérifiés depuis Zurich).</p>
     <p><button class="link" id="chg" type="button">Changer le mot de passe</button> · <button class="link" id="out" type="button">Se déconnecter</button></p>
   </footer>
 </div>
@@ -277,7 +298,7 @@ const APPS = {
   cheff: { name: 'cheff.ch', url: 'https://cheff.ch/', repo: 'Aleks-lab1/cheff.ch' }
 };
 const NOTES = {
-  ambiance: 'Les parties passent directement de téléphone à téléphone : rien n’est enregistré, donc pas de compteur de joueurs. Site sur GitHub Pages.',
+  ambiance: 'Les parties passent directement de téléphone à téléphone ; « en ce moment » compte les téléphones et télés qui ont Ambiance ouverte. Site sur GitHub Pages.',
   factures: 'Tes factures restent privées : elles ne se lisent qu’avec le mot de passe de Mes Factures. Site et synchronisation sur Netlify.',
   cheff: 'Ta page d’accueil avec les 3 apps. Site sur GitHub Pages.'
 };
@@ -506,10 +527,48 @@ function render() {
     (issues.length ? '<ul class="issues">' + issues.map(i => '<li>' + ST[i[0]] + '<span>' + esc(i[1]) + '</span></li>').join('') + '</ul>' : '') + '</div>';
 
   const first = !$('grid').querySelector('.card');
-  $('grid').innerHTML = ids.map(id => card(id, res[id], apps[id] || {})).join('');
+  $('grid').innerHTML = nowBlock(data.visits) + ids.map(id => card(id, res[id], apps[id] || {})).join('');
   if (first) $('grid').querySelectorAll('.card').forEach((c, i) => { c.classList.add('fade'); c.style.animationDelay = (i * 60) + 'ms'; });
-  const ch = $('chart');
-  if (ch && apps.frais && apps.frais.stats) drawChart(ch, apps.frais.stats.daily || []);
+  drawCharts();
+}
+function drawCharts() {
+  if (!data) return;
+  const ch = $('chart'), cv = $('chart-visits');
+  if (ch && data.apps.frais && data.apps.frais.stats) drawChart(ch, data.apps.frais.stats.daily || [], 'ticket', 'Aucun ticket ajouté ces 14 derniers jours.');
+  if (cv && data.visits) drawChart(cv, data.visits.daily || [], 'visiteur', 'Pas encore de visite : le compteur vient d’être installé.');
+}
+
+/* ---------- visiteurs ---------- */
+const vis = id => (data && data.visits && data.visits.apps && data.visits.apps[id]) || null;
+function nowBlock(v) {
+  if (!v || !v.apps) return '<section class="card now wide"><p class="note">Le compteur de visiteurs est indisponible pour le moment.</p></section>';
+  const ids = Object.keys(APPS);
+  const live = ids.reduce((n, id) => n + ((v.apps[id] || {}).live || 0), 0);
+  const today = ids.reduce((n, id) => n + ((v.apps[id] || {}).today || 0), 0);
+  const week = ids.reduce((n, id) => n + ((v.apps[id] || {}).week || 0), 0);
+  const per = ids.map(id => {
+    const n = (v.apps[id] || {}).live || 0;
+    return '<li><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[id] + '</svg>' + esc(APPS[id].name) + '<span class="n' + (n ? '' : ' zero') + '">' + num(n) + '</span></li>';
+  }).join('');
+  const since = v.since && Date.now() - Date.parse(v.since) < 30 * 86400000
+    ? 'Compteur en place depuis le ' + when(v.since) + '. ' : '';
+  return '<section class="card now wide" id="now" aria-label="Visiteurs">' +
+    '<div><div class="nl"><span class="dot' + (live ? ' on' : '') + '" aria-hidden="true"></span>En ce moment</div>' +
+    '<div class="hero">' + num(live) + '</div><div class="ns">' + (live > 1 ? 'personnes utilisent' : live ? 'personne utilise' : 'personne n’utilise') + ' tes apps</div>' +
+    '<ul class="per">' + per + '</ul></div>' +
+    '<div><div class="pair">' +
+    '<div class="tile"><div class="l">Aujourd’hui</div><div class="v">' + num(today) + '</div><div class="s">' + (today > 1 ? 'visiteurs' : 'visiteur') + '</div></div>' +
+    '<div class="tile"><div class="l">7 derniers jours</div><div class="v">' + num(week) + '</div><div class="s">' + (week > 1 ? 'visites' : 'visite') + '</div></div></div>' +
+    '<h3 class="sub">Visiteurs par jour <small>toutes les apps · 14 jours</small></h3><div class="chart" id="chart-visits"></div></div>' +
+    '<p class="since">' + since + 'Anonyme : un numéro tiré au hasard par appareil et par jour. « En ce moment » = app ouverte à l’écran, à 1 minute près.</p>' +
+    '</section>';
+}
+function visitsMini(id) {
+  const v = vis(id);
+  if (!v) return '';
+  return '<div class="mini"><div><b>' + num(v.live) + '</b><span>en direct</span></div>' +
+    '<div><b>' + num(v.today) + '</b><span>aujourd’hui</span></div>' +
+    '<div><b>' + num(v.week) + '</b><span>visites en 7 j</span></div></div>';
 }
 
 function card(id, r, a) {
@@ -521,7 +580,7 @@ function card(id, r, a) {
     '<div class="c-title"><div class="c-name">' + esc(app.name) + '</div><div class="c-host">' + esc(host) + '</div></div>' +
     '<span class="pill ' + r.worst + '">' + ST[r.worst] + esc(r.pill) + '</span></div>' +
     '<div class="chips">' + r.chips + '</div>' + r.extra +
-    (id === 'frais' ? fraisBody(a.stats) : '<p class="note">' + esc(NOTES[id]) + '</p>') +
+    (id === 'frais' ? fraisBody(a.stats) : visitsMini(id) + '<p class="note">' + esc(NOTES[id]) + '</p>') +
     '<div class="c-foot"><div class="commit">' +
     (c ? '<div>Dernière version : ' + esc(ago(c.at)) + '</div><div class="m" title="' + esc(c.msg) + '">« ' + esc(c.msg) + ' »</div>' : '<div class="m">' + (id === 'frais' ? 'Site sur Netlify, serveur et base sur Supabase (Zurich).' : '') + '</div>') +
     '</div><a class="open" href="' + app.url + '" target="_blank" rel="noopener">Ouvrir ↗</a></div></article>';
@@ -529,12 +588,13 @@ function card(id, r, a) {
 
 function fraisBody(s) {
   if (!s) return '<p class="note">Les chiffres sont indisponibles pour le moment (base de données injoignable).</p>';
-  const online = s.online_now || [];
+  const online = s.online_now || [], v = vis('frais');
+  const live = v ? v.live : online.length;
   const tiles = [
-    ['En ligne maintenant', num(online.length), online.length ? online.map(esc).join(', ') : 'Personne en ce moment'],
+    ['En ce moment', num(live), online.length ? 'Connecté : ' + online.map(esc).join(', ') : live ? 'Pas encore connecté à un espace' : 'Personne en ce moment'],
+    ['Visiteurs aujourd’hui', v ? num(v.today) : '—', v ? plural(v.week, 'visite') + ' en 7 jours' : 'Compteur indisponible'],
     ['Tickets aujourd’hui', num(s.receipts_today), num(s.receipts_7d) + ' ces 7 derniers jours'],
-    ['Tickets au total', num(s.receipts), plural(s.teams, 'espace') + ' · ' + plural(s.devices, 'appareil')],
-    ['Dernière activité', s.last_seen ? agoShort(s.last_seen) : '—', s.last_seen ? 'le ' + when(s.last_seen) + ' · ' + plural(s.active_7d, 'appareil') + ' actif' + (s.active_7d > 1 ? 's' : '') + ' cette semaine' : 'Aucune visite']
+    ['Tickets au total', num(s.receipts), plural(s.teams, 'espace') + ' · ' + plural(s.devices, 'appareil') + (s.last_seen ? ' · dernière synchro ' + esc(ago(s.last_seen)) : '')]
   ];
   const spend = (s.spend_month || []).filter(x => x.total);
   const month = new Date().toLocaleDateString('fr-CH', { month: 'long' });
@@ -560,31 +620,31 @@ function meter(label, used, max, sub) {
     '<div class="s">' + Math.round(pct) + ' % du forfait gratuit · ' + esc(sub) + '</div></div>';
 }
 
-/* ---------- graphique : tickets ajoutés par jour ---------- */
-function drawChart(el, daily) {
+/* ---------- graphique en barres : un nombre par jour (tickets ajoutés, visiteurs) ---------- */
+function drawChart(el, daily, unit, emptyMsg) {
   if (!daily.length) { el.innerHTML = ''; return; }
   const max = Math.max.apply(null, daily.map(d => d.n));
-  if (!max) { el.innerHTML = '<p class="empty">Aucun ticket ajouté ces 14 derniers jours.</p>'; return; }
+  if (!max) { el.innerHTML = '<p class="empty">' + esc(emptyMsg) + '</p>'; return; }
   const W = el.clientWidth || 300, H = 150, top = 22, bottom = 26, ph = H - top - bottom, base = top + ph;
   const n = daily.length, slot = W / n, bw = Math.min(24, Math.max(6, slot * .6)), r = 4;
   let maxI = 0; daily.forEach((d, i) => { if (d.n >= daily[maxI].n) maxI = i; });
   const geo = daily.map((d, i) => { const h = d.n ? Math.max(3, d.n / max * ph) : 0; return { x: i * slot + (slot - bw) / 2, h, y: base - h }; });
   const bar = g => { const rr = Math.min(r, g.h, bw / 2); return 'M' + g.x + ',' + base + 'V' + (g.y + rr) + 'A' + rr + ',' + rr + ' 0 0 1 ' + (g.x + rr) + ',' + g.y + 'H' + (g.x + bw - rr) + 'A' + rr + ',' + rr + ' 0 0 1 ' + (g.x + bw) + ',' + (g.y + rr) + 'V' + base + 'Z'; };
   const lbl = (x, txt, anchor) => '<text x="' + x + '" y="' + (H - 6) + '" text-anchor="' + anchor + '" fill="rgba(244,239,231,.5)" font-size="11.5" font-family="Inter, system-ui, sans-serif">' + txt + '</text>';
-  let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="group" aria-label="Tickets ajoutés par jour, 14 derniers jours">';
+  let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="group" aria-label="' + unit + 's par jour, 14 derniers jours">';
   svg += '<line x1="0" x2="' + W + '" y1="' + (base + .5) + '" y2="' + (base + .5) + '" stroke="rgba(255,255,255,.16)" stroke-width="1"/>';
   geo.forEach((g, i) => { if (g.h) svg += '<path class="b" data-i="' + i + '" d="' + bar(g) + '" fill="#e9cf95"/>'; });
   svg += '<text x="' + (geo[maxI].x + bw / 2) + '" y="' + (geo[maxI].y - 7) + '" text-anchor="middle" fill="rgba(244,239,231,.75)" font-size="12" font-weight="500" font-family="Inter, system-ui, sans-serif">' + num(max) + '</text>';
   svg += lbl(0, esc(dayShort(daily[0].day)), 'start');
   svg += lbl(geo[Math.floor(n / 2)].x + bw / 2, esc(dayShort(daily[Math.floor(n / 2)].day)), 'middle');
   svg += lbl(W, 'auj.', 'end');
-  daily.forEach((d, i) => { svg += '<rect class="hit" data-i="' + i + '" x="' + (i * slot) + '" y="0" width="' + slot + '" height="' + base + '" fill="transparent" tabindex="0" role="img" aria-label="' + esc(dayLong(d.day)) + ' : ' + plural(d.n, 'ticket') + '"/>'; });
-  svg += '</svg><div class="tip" id="tip"></div>';
+  daily.forEach((d, i) => { svg += '<rect class="hit" data-i="' + i + '" x="' + (i * slot) + '" y="0" width="' + slot + '" height="' + base + '" fill="transparent" tabindex="0" role="img" aria-label="' + esc(dayLong(d.day)) + ' : ' + plural(d.n, unit) + '"/>'; });
+  svg += '</svg><div class="tip"></div>';
   el.innerHTML = svg;
   const tip = el.querySelector('.tip');
   const show = i => {
     const d = daily[i], g = geo[i];
-    tip.textContent = dayLong(d.day).replace(/^./, c => c.toUpperCase()) + ' · ' + plural(d.n, 'ticket');
+    tip.textContent = dayLong(d.day).replace(/^./, c => c.toUpperCase()) + ' · ' + plural(d.n, unit);
     tip.style.left = Math.min(Math.max(g.x + bw / 2, 80), W - 80) + 'px'; tip.style.top = (g.h ? g.y : base) + 'px';
     tip.classList.add('on');
     el.querySelectorAll('.b').forEach(b => { b.style.opacity = +b.dataset.i === i ? '1' : '.45'; });
@@ -600,7 +660,7 @@ function drawChart(el, daily) {
   });
 }
 let rzT = 0;
-window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { const ch = $('chart'); if (ch && data && data.apps.frais && data.apps.frais.stats) drawChart(ch, data.apps.frais.stats.daily || []); }, 150); });
+window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(drawCharts, 150); });
 
 /* ---------- dernière mise à jour du code (GitHub, dépôts publics) ---------- */
 async function loadCommits() {

@@ -81,5 +81,91 @@ $$;
 revoke all on function public.dashboard_stats() from public, anon, authenticated;
 grant execute on function public.dashboard_stats() to service_role;
 
+-- ---------------------------------------------------------------------------------------------
+-- Compteur de visiteurs des apps (anonyme). Chaque app envoie « je suis là » toutes les 30 s tant
+-- qu'elle est à l'écran, et « je pars » quand on la quitte. Le visiteur est un numéro tiré au hasard
+-- sur l'appareil et renouvelé chaque jour : ni adresse IP, ni appareil, ni suivi d'un jour à l'autre.
+create table if not exists public.app_visits (
+  app text not null check (app in ('ambiance', 'factures', 'frais', 'cheff')),
+  day date not null,
+  visitor uuid not null,
+  first_at timestamptz not null default now(),
+  last_at timestamptz not null default now(),
+  live_until timestamptz not null default now(),
+  beats integer not null default 1,
+  primary key (app, day, visitor)
+);
+create index if not exists app_visits_live_idx on public.app_visits (live_until);
+create index if not exists app_visits_day_idx on public.app_visits (day);
+alter table public.app_visits enable row level security;
+revoke all on public.app_visits from anon, authenticated;
+
+-- Appelée par les apps avec la clé publique (POST /rest/v1/rpc/track_visit).
+create or replace function public.track_visit(p_app text, p_visitor uuid, p_leave boolean default false)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_day date := (now() at time zone 'Europe/Zurich')::date;
+begin
+  if p_visitor is null or p_app is null or p_app not in ('ambiance', 'factures', 'frais', 'cheff') then
+    return;
+  end if;
+  if p_leave then
+    update public.app_visits set last_at = now(), live_until = now()
+      where app = p_app and visitor = p_visitor and live_until > now();
+    return;
+  end if;
+  update public.app_visits set last_at = now(), live_until = now() + interval '75 seconds', beats = beats + 1
+    where app = p_app and day = v_day and visitor = p_visitor;
+  if found then
+    return;
+  end if;
+  -- Garde-fou : au plus 20 000 visiteurs par app et par jour (protège la base d'envois abusifs).
+  if (select count(*) from public.app_visits where app = p_app and day = v_day) >= 20000 then
+    return;
+  end if;
+  insert into public.app_visits (app, day, visitor, live_until)
+    values (p_app, v_day, p_visitor, now() + interval '75 seconds')
+    on conflict (app, day, visitor) do update
+      set last_at = now(), live_until = excluded.live_until, beats = public.app_visits.beats + 1;
+end;
+$$;
+revoke all on function public.track_visit(text, uuid, boolean) from public;
+grant execute on function public.track_visit(text, uuid, boolean) to anon, authenticated;
+
+-- Chiffres des visites pour le tableau de bord (heure de Zurich).
+create or replace function public.dashboard_visits()
+returns jsonb
+language sql
+stable
+set search_path = public, pg_temp
+as $$
+with
+  b as (select (now() at time zone 'Europe/Zurich')::date as today),
+  a(app) as (values ('ambiance'), ('factures'), ('frais'), ('cheff')),
+  d as (select (b.today - g)::date as day from b, generate_series(0, 13) g)
+select jsonb_build_object(
+  'since', (select min(first_at) from public.app_visits),
+  'apps', (
+    select jsonb_object_agg(a.app, jsonb_build_object(
+      'live', (select count(distinct v.visitor) from public.app_visits v where v.app = a.app and v.live_until > now()),
+      'today', (select count(*) from public.app_visits v, b where v.app = a.app and v.day = b.today),
+      'week', (select count(*) from public.app_visits v, b where v.app = a.app and v.day > b.today - 7),
+      'month', (select count(*) from public.app_visits v, b where v.app = a.app and v.day > b.today - 30)
+    ))
+    from a
+  ),
+  'daily', (
+    select jsonb_agg(jsonb_build_object('day', d.day, 'n', (select count(*) from public.app_visits v where v.day = d.day)) order by d.day)
+    from d
+  )
+);
+$$;
+revoke all on function public.dashboard_visits() from public, anon, authenticated;
+grant execute on function public.dashboard_visits() to service_role;
+
 -- Premier mot de passe (à faire une fois, avec l'empreinte calculée hors de la base) :
 -- insert into public.dashboard_auth (pass_hash, secret) values ('pbkdf2$150000$<sel>$<empreinte>', '<32 octets base64url>');

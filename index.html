@@ -682,5 +682,45 @@ requestAnimationFrame(frame);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
+  <script>
+    // Compteur de visiteurs anonyme (tableau de bord cheff.ch/dashboard/). Aucune donnée personnelle :
+    // un numéro tiré au hasard sur l'appareil, renouvelé chaque jour. Toutes les 30 s tant que la page
+    // est à l'écran : « je suis là » ; quand on la quitte ou la cache : « je pars ». Seulement sur le vrai site.
+    (function () {
+      var APP = 'cheff', HOSTS = ['cheff.ch', 'www.cheff.ch'];
+      if (HOSTS.indexOf(location.hostname) < 0 || !window.fetch) return;
+      var API = 'https://igbztluhosmbxwgdkmwp.supabase.co/rest/v1/rpc/track_visit';
+      var KEY = 'sb_publishable_fUW0pzR__IynMbdka1vCsw_6fhjUtJ_';
+      var me = null, timer = 0;
+      function visitor() {
+        var d = new Date(), day = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+        if (me && me.d === day) return me.v;
+        try { me = JSON.parse(localStorage.getItem('cheff:visiteur')); } catch (e) { me = null; }
+        if (!me || me.d !== day || !/^[0-9a-f-]{36}$/.test(me.v)) {
+          var b = crypto.getRandomValues(new Uint8Array(16)), h = '';
+          b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+          for (var i = 0; i < 16; i++) h += (b[i] + 256).toString(16).slice(1) + (i === 3 || i === 5 || i === 7 || i === 9 ? '-' : '');
+          me = { d: day, v: h };
+          try { localStorage.setItem('cheff:visiteur', JSON.stringify(me)); } catch (e) { /* navigation privée */ }
+        }
+        return me.v;
+      }
+      function send(leave) {
+        try {
+          fetch(API, {
+            method: 'POST', keepalive: leave, credentials: 'omit',
+            headers: { 'content-type': 'application/json', apikey: KEY },
+            body: JSON.stringify({ p_app: APP, p_visitor: visitor(), p_leave: leave })
+          }).catch(function () { /* hors connexion : tant pis */ });
+        } catch (e) { /* */ }
+      }
+      function start() { if (timer || document.hidden) return; send(false); timer = setInterval(function () { send(false); }, 30000); }
+      function stop() { if (!timer) return; clearInterval(timer); timer = 0; send(true); }
+      document.addEventListener('visibilitychange', function () { if (document.hidden) stop(); else start(); });
+      addEventListener('pagehide', stop);
+      addEventListener('pageshow', function (e) { if (e.persisted) start(); });
+      setTimeout(start, 2000);
+    })();
+  </script>
 </body>
 </html>
